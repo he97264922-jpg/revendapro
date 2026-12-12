@@ -1,0 +1,4 @@
+# RevendaPRO não tem dependências Python.
+# O projeto é Node.js; as únicas dependências de desenvolvimento são:
+#   jsdom (testes de interface em src/tests/ui.test.js e src/tests/ui-lic.test.js)
+# Instale com: npm install jsdom

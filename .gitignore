@@ -1,0 +1,12 @@
+# Segredos e ambientes (não vão para o repositório)
+.env
+.env.example
+
+# Banco de dados e ambientes virtuais
+*.db
+__pycache__/
+venv/
+.venv/
+
+# Dependências locais
+node_modules/

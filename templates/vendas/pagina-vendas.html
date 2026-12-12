@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RevendaPRO — o painel da sua loja de celular</title>
+<meta name="description" content="Controle estoque, margem, fiado e vendas da sua loja de celular em um painel simples que funciona no celular, sem instalar e sem mensalidade.">
+<style>
+  :root{--bg:#0b0f14;--card:#141a22;--line:#222c3a;--tx:#eef2f7;--mut:#93a1b5;--acc:#22c55e;--acc2:#16a34a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.5}
+  .wrap{max-width:680px;margin:0 auto;padding:0 18px}
+  header{padding:26px 0 10px;text-align:center}
+  .logo{width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,#22c55e,#0ea5e9);display:inline-grid;place-items:center;font-size:28px;margin-bottom:10px}
+  h1{font-size:29px;line-height:1.15;letter-spacing:-.6px;margin:6px 0 10px}
+  h1 span{color:var(--acc)}
+  .sub{color:var(--mut);font-size:15.5px;margin:0 auto 18px;max-width:520px}
+  .cta{display:block;text-align:center;background:var(--acc);color:#04120a;font-weight:800;font-size:17px;
+    padding:16px;border-radius:14px;text-decoration:none;margin:18px 0 8px;box-shadow:0 8px 24px #22c55e33}
+  .cta small{display:block;font-weight:600;font-size:12px;opacity:.75;margin-top:2px}
+  .ghost{display:block;text-align:center;color:var(--tx);text-decoration:none;border:1px solid var(--line);
+    padding:13px;border-radius:14px;font-size:14.5px;margin-top:10px;background:var(--card)}
+  .price{display:flex;align-items:baseline;justify-content:center;gap:10px;margin:16px 0 4px}
+  .price b{font-size:38px;letter-spacing:-1px}
+  .price s{color:#64748b;font-size:18px}
+  .tag{display:inline-block;font-size:11.5px;font-weight:700;color:#86efac;background:#052e16;border:1px solid #14532d;
+    padding:4px 10px;border-radius:99px;margin-bottom:6px}
+  h2{font-size:19px;margin:34px 0 12px;letter-spacing:-.3px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  ul{margin:0;padding-left:20px}
+  li{margin:7px 0;color:#d7e0ea;font-size:14.5px}
+  li b{color:#fff}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .mini{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px}
+  .mini b{display:block;font-size:16px;color:var(--acc)}
+  .mini span{font-size:12.5px;color:var(--mut)}
+  .quote{border-left:3px solid var(--acc);padding-left:12px;color:#cbd5e1;font-style:italic;margin:14px 0;font-size:14.5px}
+  .faq b{display:block;margin-bottom:4px}
+  .faq p{margin:0 0 14px;color:var(--mut);font-size:14px}
+  footer{color:#5b6b7f;font-size:12px;text-align:center;padding:30px 0 40px}
+  .badge{display:inline-block;font-size:11px;color:#93c5fd;background:#0b2545;border:1px solid #1e3a5f;padding:3px 8px;border-radius:6px;margin-left:6px;vertical-align:2px}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="logo">📱</div>
+  <div class="tag">para quem compra e vende celular</div>
+  <h1>Saiba o lucro de cada aparelho <span>antes</span> de vender</h1>
+  <p class="sub">Estoque, margem, fiado e vendas em um painel único — feito para revenda de celular. Abre no celular, funciona off-line e seus dados nunca saem do seu aparelho.</p>
+
+  <div class="price"><b>R$ 29,90</b><span style="font-size:16px;color:var(--mut)">/mês</span></div>
+  <div style="color:var(--mut);font-size:13px">7 dias grátis · depois R$ 29,90 por mês · cancele quando quiser</div>
+
+  <a class="cta" href="LINK_ASSINATURA_AQUI">COMEÇAR OS 7 DIAS GRÁTIS
+    <small>cartão ou saldo Mercado Pago · liberação na hora</small></a>
+  <a class="ghost" href="#como">Ver como funciona</a>
+</header>
+
+<main class="wrap">
+  <h2>O problema de quem vive de celular</h2>
+  <div class="card">
+    <ul>
+      <li>Você compra um aparelho e <b>não sabe quanto lucrou de verdade</b> depois do desconto, da troca e da bateria nova.</li>
+      <li>Dinheiro parado: aquele iPhone encalhado há 2 meses e você só percebe no fim do mês.</li>
+      <li>Fiado anotado no caderno que <b>ninguém cobra</b> e vira prejuízo.</li>
+      <li>Planilha no Excel que você não abre no balcão, na hora da venda.</li>
+    </ul>
+  </div>
+
+  <h2>O que o RevendaPRO faz</h2>
+  <div class="grid2">
+    <div class="mini"><b>Lucro por aparelho</b><span>custo, preço e margem calculados na hora</span></div>
+    <div class="mini"><b>Estoque com alerta</b><span>mostra o que está parado há 30 e 60 dias</span></div>
+    <div class="mini"><b>Fiado sob controle</b><span>cobra no WhatsApp com mensagem pronta</span></div>
+    <div class="mini"><b>Painel do mês</b><span>receita, lucro, ticket e margem média</span></div>
+    <div class="mini"><b>Anúncio pronto</b><span>texto de venda gerado para cada aparelho</span></div>
+    <div class="mini"><b>Backup fácil</b><span>exporta planilha e cópia de segurança</span></div>
+  </div>
+
+  <h2 id="como">Como funciona na prática</h2>
+  <div class="card">
+    <ul>
+      <li><b>1.</b> Abre o arquivo no celular (não precisa instalar app nem criar conta).</li>
+      <li><b>2.</b> Cadastra o aparelho: modelo, custo e preço. O lucro aparece na hora.</li>
+      <li><b>3.</b> Na venda, toca em “Vender”: o painel atualiza lucro, estoque e fiado.</li>
+    </ul>
+  </div>
+
+  <h2>Por quanto você vende hoje?</h2>
+  <div class="card">
+    <p style="margin:0 0 8px;color:var(--mut);font-size:14px">Um exemplo real de loja no painel (dados de demonstração):</p>
+    <div class="grid2">
+      <div class="mini"><b>R$ 3.774</b><span>lucro no mês</span></div>
+      <div class="mini"><b>25,3%</b><span>margem média</span></div>
+      <div class="mini"><b>7</b><span>aparelhos vendidos</span></div>
+      <div class="mini"><b>3</b><span>parados há 30+ dias</span></div>
+    </div>
+    <p style="margin:12px 0 0;color:var(--mut);font-size:13px">Uma venda com desconto errado custa mais caro que o painel. Aqui você vê o lucro antes de fechar.</p>
+  </div>
+
+  <h2>O que você recebe</h2>
+  <div class="card">
+    <ul>
+      <li>✅ Painel RevendaPRO completo (arquivo único, celular e computador)</li>
+      <li>✅ <b>7 dias grátis</b> para testar com o seu estoque de verdade</li>
+      <li>✅ Guia rápido de 1 página para começar em 5 minutos</li>
+      <li>✅ Modelos de anúncio e mensagem de cobrança prontos</li>
+      <li>✅ Todas as atualizações enquanto a assinatura estiver ativa</li>
+      <li>✅ E-mail mensal com as novidades e uma dica de venda</li>
+      <li>✅ Suporte por WhatsApp para dúvidas do painel</li>
+    </ul>
+    <p style="color:var(--mut);font-size:13px;margin:10px 0 0">R$ 29,90 por mês no cartão, cobrado pelo Mercado Pago. Sem fidelidade: cancelou, não é cobrado de novo. Seus dados ficam no seu aparelho e <b>nunca são apagados</b>, mesmo se você parar de pagar.</p>
+  </div>
+
+  <h2>Perguntas frequentes</h2>
+  <div class="card faq">
+    <b>Preciso instalar algum aplicativo?</b>
+    <p>Não. É um arquivo que abre no navegador do celular. Pode criar um atalho na tela inicial.</p>
+    <b>Funciona sem internet?</b>
+    <p>Sim. Depois de aberto, funciona off-line. A internet só é usada para enviar o anúncio ou cobrar no WhatsApp.</p>
+    <b>Meus dados ficam salvos onde?</b>
+    <p>No próprio celular. Você pode exportar backup e planilha quando quiser.</p>
+    <b>Serve para assistência técnica?</b>
+    <p>Foi feito para revenda de aparelhos. Ordem de serviço não está incluída nesta versão.</p>
+    <b>É assinatura? Por quê?</b>
+    <p>Sim: R$ 29,90 por mês. É o que mantém o painel atualizado, o suporte no WhatsApp e o e-mail mensal. Você começa com 7 dias grátis e só é cobrado depois.</p>
+    <b>Posso cancelar quando quiser?</b>
+    <p>Pode, direto na sua conta do Mercado Pago, em Assinaturas. Sem multa e sem letra miúda. O painel continua abrindo para você consultar tudo — só não deixa cadastrar novos aparelhos até renovar.</p>
+    <b>E se eu parar de pagar, perco meus dados?</b>
+    <p>Não. O painel fica em modo leitura: você vê estoque, vendas e fiado, e pode exportar tudo. Nada é apagado.</p>
+    <b>Preciso de cartão?</b>
+    <p>Sim, a cobrança mensal é no cartão de crédito ou no saldo do Mercado Pago. Não precisa ter conta no Mercado Pago para assinar.</p>
+  </div>
+
+  <a class="cta" href="LINK_ASSINATURA_AQUI">TESTAR GRÁTIS POR 7 DIAS
+    <small>depois R$ 29,90/mês · cancele quando quiser</small></a>
+
+  <footer>
+    RevendaPRO · assinatura digital · cobrança pelo Mercado Pago · CNPJ do vendedor na página de pagamento<br>
+    Este site não é afiliado ao Mercado Livre, Google ou Apple.
+  </footer>
+</main>
+</body>
+</html>
