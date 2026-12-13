@@ -22,20 +22,31 @@ const HOJE_FIXO = /^\d{4}-\d{2}-\d{2}$/.test(String(process.env.REVENDA_HOJE || 
   ? String(process.env.REVENDA_HOJE) : null;
 
 /* ---------------------------------------------------------------- segredo */
-function lerSegredo() {
-  if (process.env.LIC_SECRET) return process.env.LIC_SECRET.trim();
+const REGRAS_ENV = {
+  LIC_SECRET: /^\s*LIC_SECRET\s*=\s*(.+)\s*$/m,
+  SELO_SECRET: /^\s*SELO_SECRET\s*=\s*(.+)\s*$/m
+};
+function lerSegredo(nome) {
+  nome = nome || 'LIC_SECRET';
+  if (process.env[nome]) return process.env[nome].trim();
   const envs = [path.join(__dirname, '.env'), path.join(__dirname, '..', '.env')];
   for (const p of envs) {
     try {
       const env = fs.readFileSync(p, 'utf8');
-      const m = /^\s*LIC_SECRET\s*=\s*(.+)\s*$/m.exec(env);
+      const m = REGRAS_ENV[nome].exec(env);
       if (m) return m[1].trim();
     } catch (e) { /* tenta o próximo */ }
   }
-  throw new Error('LIC_SECRET não encontrado: crie o arquivo .env na pasta do servidor.');
+  if (nome === 'LIC_SECRET') {
+    throw new Error('LIC_SECRET não encontrado: crie o arquivo .env na pasta do servidor.');
+  }
+  return null;
 }
-const SEGREDO = lerSegredo();
+const SEGREDO = lerSegredo('LIC_SECRET');
 process.env.LIC_SECRET = SEGREDO; // lic.js lê no require
+// A chave do selo de data é separada da chave que assina as licenças: trocar a
+// LIC_SECRET não invalida o banco (e o selo pode ser trocado sem invalidar chaves).
+const SEGREDO_SELO = lerSegredo('SELO_SECRET') || SEGREDO;
 const LIC = require('./lic.js');
 
 /* ------------------------------------------------------------------- banco */
@@ -125,7 +136,7 @@ function getDados() {
 
 /* --------------------------------------------------------- selo / relógio */
 function seloBanco(loja, lic, ultimo, maior) {
-  return crypto.createHmac('sha256', SEGREDO).update(JSON.stringify({
+  return crypto.createHmac('sha256', SEGREDO_SELO).update(JSON.stringify({
     v: 1,
     trial: loja ? loja.trial_ini : null,
     loja: loja ? loja.nome_loja : null,
@@ -136,7 +147,7 @@ function seloBanco(loja, lic, ultimo, maior) {
   })).digest('hex');
 }
 function seloTrava(ultimo, maior) {
-  return crypto.createHmac('sha256', SEGREDO).update(JSON.stringify({
+  return crypto.createHmac('sha256', SEGREDO_SELO).update(JSON.stringify({
     v: 1, db: DB_PATH, ultimo: ultimo || null, maior: maior || null
   })).digest('hex');
 }

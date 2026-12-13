@@ -29,7 +29,7 @@ Varredura feita em 12/12/2026 sobre o workspace inteiro (RevendaPRO, PriceRadar,
 - Inputs da API são validados: `filter` com whitelist (`FILTERS`), `hours`/`limit` com `int()` + clamp.
 - Exceções (não são injeção, são interpolações de constantes/ints): `_migrate` (coluna/declaracao vêm de um dict literal), `stats()` (tabela fixa), `jarvis_documents ... IN ({ids})` (ids são inteiros filtrados).
 
-**RevendaPRO**: agora tem SQLite local (`node:sqlite`) no servidor. Todas as consultas usam parâmetros (`?`); nenhuma concatenação de entrada. As rotas só existem em `127.0.0.1` e o servidor não expõe arquivos fora do HTML do app.
+**RevendaPRO**: agora tem SQLite local (`node:sqlite`) no servidor. A chave do selo de data é `SELO_SECRET`, separada de `LIC_SECRET`: trocar a chave que assina as licenças não invalida o banco, e trocar o selo não invalida chaves já emitidas. Todas as consultas usam parâmetros (`?`); nenhuma concatenação de entrada. As rotas só existem em `127.0.0.1` e o servidor não expõe arquivos fora do HTML do app.
 
 ## 3. Exposição de secrets
 
