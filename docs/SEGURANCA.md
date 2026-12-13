@@ -8,10 +8,10 @@ Varredura feita em 12/12/2026 sobre o workspace inteiro (RevendaPRO, PriceRadar,
 
 **RevendaPRO** (`revendapro/lic.js`, `revendapro/index.template.html`): a validação do código de ativação (`validarChave`, `aplicarChave`, `podeEditar`, `barreira`) é feita no JavaScript, porque o produto roda offline (abre no navegador, sem servidor, sem instalar). Não há backend nem sessão em lugar nenhum.
 
-**Achado real relacionado:** o segredo que assina as chaves estava hardcoded em `revendapro/lic.js` (`var SEGREDO = 'CMst...'`) e acabou embutido no `revendapro.html` gerado.
+**Achado real relacionado:** o segredo que assina as chaves estava hardcoded em `revendapro/lic.js` e acabou embutido no `revendapro.html` gerado. O valor não é documentado aqui.
 
 **Correção aplicada (exatamente nesses arquivos):**
-- `revendapro/.env` (novo) — contém `LIC_SECRET=CMstKdFOl9uWX6U-SseF7Zzw` (mesma chave, para os clientes existentes continuarem válidos).
+- `revendapro/.env` (novo, fora do controle de versão) — contém `LIC_SECRET` (mesma chave, para os clientes existentes continuarem válidos). O valor nunca é escrito em documento, print ou repositório.
 - `revendapro/.env.example` (novo) — modelo para colocar a chave manualmente.
 - `revendapro/.gitignore` (novo) — ignora `.env`.
 - `revendapro/lic.js` — `var SEGREDO = null;` + leitura de `process.env.LIC_SECRET` (Node).
@@ -20,7 +20,7 @@ Varredura feita em 12/12/2026 sobre o workspace inteiro (RevendaPRO, PriceRadar,
 - `revendapro/tools/emitir.js`, `revendapro/tools/mensal.js` — carregam `.env` antes de require de `lic.js`.
 - `revendapro/dados/clientes.json` — telefone de teste removido (não é mais persistido).
 
-**Limite honesto:** como o app é offline e o segredo precisava ir junto no HTML para validar chaves no cliente, o segredo continua presente no `revendapro.html` gerado (é a única forma de validar offline). Para tirá-lo de lá, seria necessário o servidor de licenças (ver seção 4).
+**Limite honesto e correção de arquitetura:** a versão offline (`revendapro.html`) ainda leva o segredo dentro do arquivo, porque é a única forma de validar a chave sem servidor. Por isso o produto passou a rodar com **servidor local** (`servidor.js`, `127.0.0.1:8090`): o build servido (`revendapro-servidor.html`) **não contém o segredo** — quem valida a chave e o prazo do teste é o Node, lendo `LIC_SECRET` do `.env`. A versão offline fica apenas como contingência e **não deve ser publicada**.
 
 ## 2. SQL Injection
 
@@ -29,18 +29,19 @@ Varredura feita em 12/12/2026 sobre o workspace inteiro (RevendaPRO, PriceRadar,
 - Inputs da API são validados: `filter` com whitelist (`FILTERS`), `hours`/`limit` com `int()` + clamp.
 - Exceções (não são injeção, são interpolações de constantes/ints): `_migrate` (coluna/declaracao vêm de um dict literal), `stats()` (tabela fixa), `jarvis_documents ... IN ({ids})` (ids são inteiros filtrados).
 
-**RevendaPRO**: não tem banco nem SQL.
+**RevendaPRO**: agora tem SQLite local (`node:sqlite`) no servidor. Todas as consultas usam parâmetros (`?`); nenhuma concatenação de entrada. As rotas só existem em `127.0.0.1` e o servidor não expõe arquivos fora do HTML do app.
 
 ## 3. Exposição de secrets
 
-- `revendapro/lic.js`: **encontrado** (segredo `CMstKdFOl9uWX6U-SseF7Zzw`) — corrigido conforme seção 1.
+- `revendapro/lic.js`: **encontrado** (segredo hardcoded) — corrigido conforme seção 1; valor não documentado.
 - `priceradar`: já estava correto — `priceradar/config.py` lê de variáveis de ambiente e há `priceradar/.env` + `priceradar/.env.example`.
 - `apihub`, `aria`, scripts de shell: nenhum segredo encontrado (padrão `sk-...`, `AKIA...`, `Bearer ...` não presente).
 - Chaves de clientes em `revendapro/dados/clientes.json`: removidas os dados pessoais de teste.
 
 ## 4. Broken Access Control (IDOR / sessão)
 
-- **RevendaPRO**: sem servidor, sem sessão, sem IDs de URL. Cada aparelho tem seus dados no `localStorage` do próprio navegador. Sem rota com ID.
+- **RevendaPRO**: servidor local em `127.0.0.1` (sem rede externa), uma única loja por instalação, sem login. Não há ID de recurso vindo do cliente: as rotas `/api/estado`, `/api/dados` e `/api/backup` operam sempre na linha `id = 1`. A proteção contra troca de data/banco é um selo HMAC gravado no SQLite e numa trava fora dele.
+- **Superfície nova a vigiar:** qualquer processo no aparelho pode chamar `127.0.0.1:8090`. Não há dado de terceiros no servidor e o app não abre porta para a rede; ainda assim, não colocar o servidor em `0.0.0.0` nem atrás de proxy.
 - **PriceRadar webapp** (`priceradar/webapp/server.py`): API somente leitura (SQLite `mode=ro`). Não há sessão porque não há usuários; não há ID de recurso em rota (os endpoints aceitam apenas `filter`, `hours`, `limit`, todos validados). Nenhum acesso cross-user existe.
 - **Recomendação** (quando um servidor real for adicionado, ex.: servidor de licenças da seção 1): toda rota de dado precisa checar a sessão/posse (`request.args`/path id → checar dono da linha antes de devolver) e usar SQL parametrizado. Não há nada para reescrever hoje.
 

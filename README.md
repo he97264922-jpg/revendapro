@@ -1,53 +1,87 @@
 # RevendaPRO
 
-RevendaPRO é um painel de gestão para revendedores de celulares (estoque por IMEI/modelo, custo, preço de venda, margem, lucro por mês, fiado com cobrança no WhatsApp, alerta de aparelhos parados e gerador de anúncios). Foi feito para abrir no navegador do celular (Firefox Android), funcionar off-line, sem instalar nada e sem servidor: o arquivo único carrega todos os dados no aparelho do cliente.
+RevendaPRO é um painel de gestão para revendedores de celulares: estoque por IMEI/modelo, custo, preço de venda, margem, lucro do mês, fiado com cobrança no WhatsApp, alerta de aparelhos parados e gerador de anúncios.
 
-O produto virou uma **assinatura mensal** (R$ 29,90, com 7 dias grátis) cobrada pelo Mercado Pago. Os detalhes do modelo, do passo a passo da criação dos planos no Mercado Pago e do calendário do e-mail mensal estão em [docs/PLANO-ASSINATURA.md](docs/PLANO-ASSINATURA.md).
+O produto é **100% local**: roda como um servidor Node dentro do próprio celular (Termux), em `http://127.0.0.1:8090`, com banco **SQLite** em uma pasta acessível do aparelho. Não existe sincronização, nuvem, GitHub ou telemetria. O navegador só mostra a tela; quem guarda e valida o teste/licença é o servidor.
+
+O teste é de **30 dias**, começa no cadastro da loja e é controlado pelo servidor (`last_seen` + maior data já vista + selo HMAC), para que voltar a data do aparelho não devolva dias. Do 20º dia em diante aparece o aviso:
+
+> Seu período de teste termina em X dias. Renove para não perder o acesso ao cadastro.
+
+Depois do teste (ou do vencimento da assinatura), o painel entra em **modo leitura**: vê e exporta tudo, não cadastra nem altera. Nada é apagado.
 
 ## Estrutura
 
 ```
 .
-├── .gitignore
-├── README.md
-├── requirements.txt
-├── src/          # código fonte (cálculos, licença, simulações, ferramentas de emissão)
-├── templates/    # arquivos HTML (template, build final e página de vendas)
-├── docs/        # documentação (RELATORIO-VALIDACAO, GUIA-RAPIDO, PLANO-ASSINATURA, SEGURANCA, ANUNCIOS)
+├── src/                  # código do servidor e da interface
+│   ├── servidor.js       # servidor HTTP local + SQLite + selo de data
+│   ├── licenca.js        # regra pura do teste de 30 dias (testável)
+│   ├── lic.js            # geração/validação da chave HMAC
+│   ├── core.js           # motor de cálculo do painel
+│   ├── build.js          # gera o HTML servido e a versão offline
+│   ├── tests/            # core, licença, interface, servidor e interface+servidor
+│   └── tools/            # emissão de códigos e rotina mensal
+├── templates/            # index.template.html e builds gerados
+├── docs/                 # plano, guia, segurança, anúncios, validação
+└── requirements.txt
 ```
 
-- `src/` — `core.js` (motor de cálculo), `lic.js` (licença HMAC-SHA256, segredo vindo de `.env`/build), `build.js` (gera `templates/revendapro.html` a partir do template), `sim.js` e `sim-assinatura.js` (simulações), `tests/` (testes), `tools/` (`emitir.js` gera/renova códigos de cliente; `mensal.js` rotina do mês: MRR, cobrança, e-mail).
-- `templates/` — `index.template.html` (template da interface), `revendapro.html` (build final, 1 arquivo só), `vendas/pagina-vendas.html` (página de vendas da assinatura).
-- `docs/` — `RELATORIO-VALIDACAO.md` (dossiê de validação), `GUIA-RAPIDO.md` (guia do comprador), `PLANO-ASSINATURA.md` (modelo da assinatura, passo a passo do Mercado Pago e calendário do e-mail mensal), `SEGURANCA.md` (varredura de segurança) e `ANUNCIOS.md`.
+## Como rodar (no celular, Termux)
 
-Arquivos excluídos de propósito: `.env` (segredo da licença), `.env.example`, `*.db`, `node_modules`, pastas `__pycache__`/venv.
-
-## Como rodar
-
-Requisitos: Node.js (o projeto é CommonJS, sem build).
+Requisitos: Node.js 22.5 ou maior (usa `node:sqlite`) e Termux com acesso a `/sdcard`.
 
 ```bash
-# testes de cálculo, licença e interface (o teste de interface usa jsdom)
+# 1) arquivos do app (esta pasta copiada para ~/revendapro)
+# 2) segredo da licença no arquivo .env (nunca versionado)
+#    LIC_SECRET=...
+# 3) gerar o HTML servido
+node src/build.js
+# 4) ligar
+node src/servidor.js
+```
+
+O banco fica em `Download/Buddy/revendapro/dados/revendapro.db` (com fallback para `src/dados/revendapro.db`). O backup pelo botão do app cria uma cópia em `dados/backups/`.
+
+Para ligar junto com o celular (Termux:Boot), criar `~/.termux/boot/revendapro.sh`:
+
+```sh
+#!/data/data/com.termux/files/usr/bin/sh
+termux-wake-lock 2>/dev/null
+cd $HOME/revendapro && nohup node servidor.js >> servidor.log 2>&1 &
+```
+
+## Testes
+
+```bash
 npm install jsdom
 node src/tests/core.test.js
 node src/tests/lic.test.js
 node src/tests/ui.test.js
 node src/tests/ui-lic.test.js
+node src/tests/servidor.test.js
+node src/tests/ui-servidor.test.js
 ```
 
-```bash
-# regenerar o HTML final a partir do template (usa .env se existir)
-node src/build.js
-```
+- `servidor.test.js` sobe o servidor real em porta aleatória e cobre: cadastro do lojista, teste de 30 dias, aviso do dia 20, modo leitura, ativação, backup, selo adulterado e relógio atrasado.
+- `ui-servidor.test.js` abre a interface em jsdom contra o servidor real e cobre o fluxo completo no navegador.
 
-Os scripts de emissão de licenças (em `src/tools/`) leem o segredo de `.env` (ou de um segredo de teste, se não existir):
+## API local (somente 127.0.0.1)
 
-```bash
-node src/tools/emitir.js novo --nome "Cell Prime" --plano loja --meses 1
-node src/tools/emitir.js renovar --todos
-node src/tools/mensal.js resumo
-```
+| Rota | Método | O que faz |
+|---|---|---|
+| `/api/saude` | GET | versão, caminho do banco, dias de teste |
+| `/api/estado` | GET | lojista, licença calculada, data efetiva do servidor |
+| `/api/registrar` | POST | cadastra a loja e grava `trial_ini` (uma única vez) |
+| `/api/ativar` | POST | valida a chave e grava a licença |
+| `/api/dados` | GET/PUT | lê/grava o estado do painel (bloqueado em modo leitura) |
+| `/api/backup` | POST | copia o `.db` para `dados/backups/` |
 
 ## Segurança
 
-A varredura completa está em [docs/SEGURANCA.md](docs/SEGURANCA.md).
+- O segredo `LIC_SECRET` fica em `.env`, fora do controle de versão, e **não** é incluído no HTML servido.
+- A versão offline (`revendapro.html`) ainda embute o segredo para funcionar sem servidor; ela é contingência e **não deve ser publicada**.
+- Nenhuma rota abre para a rede: o servidor escuta só em `127.0.0.1`.
+- Todo SQL é parametrizado.
+
+Detalhes em [docs/SEGURANCA.md](docs/SEGURANCA.md).

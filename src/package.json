@@ -1,18 +1,20 @@
 {
   "name": "revendapro",
-  "version": "1.0.0",
-  "description": "",
-  "main": "build.js",
-  "directories": {
-    "test": "tests"
-  },
+  "version": "2.0.0",
+  "description": "Painel de gestão para revenda de celulares, local e off-line, com servidor Node + SQLite",
+  "main": "servidor.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node servidor.js",
+    "build": "node build.js",
+    "test": "node tests/core.test.js && node tests/lic.test.js && node tests/servidor.test.js"
   },
-  "keywords": [],
+  "keywords": ["estoque", "celular", "revenda", "sqlite", "offline"],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
+  "engines": {
+    "node": ">=22.5"
+  },
   "dependencies": {
     "jsdom": "^31.2.0"
   }

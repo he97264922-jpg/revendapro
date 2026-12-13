@@ -102,6 +102,7 @@
     display:flex;gap:10px;align-items:center;justify-content:space-between}
   .faixa.prob{background:#3b1d1d;border:1px solid #7f1d1d;color:#fecaca}
   .faixa.info{background:#0f2436;border:1px solid #1e3a5f;color:#bfdbfe}
+  .faixa.warn{background:#3a2a08;border:1px solid #78350f;color:#fde68a}
   .faixa b{color:#fff}
   .faixa button{background:#f8fafc;color:#0f172a;border:0;border-radius:9px;padding:8px 12px;font-weight:700;font-size:12px;white-space:nowrap}
   .faixa button.sec{background:transparent;color:inherit;border:1px solid currentColor}
@@ -182,6 +183,8 @@
       <div class="kv"><span>Situação</span><b id="licStatus">—</b></div>
       <div class="kv"><span>Válido até</span><b id="licExp">—</b></div>
       <div class="kv"><span>Dias restantes</span><b id="licDias">—</b></div>
+      <div class="kv"><span>Servidor local</span><b id="srvStatus">—</b></div>
+      <div class="kv"><span>Banco de dados</span><b id="srvDb" style="font-size:11px;word-break:break-all;text-align:right">—</b></div>
       <div class="act">
         <button class="btn" id="btnRenovar">Renovar assinatura</button>
         <button class="btn sec" id="btnAtivar">Já paguei: ativar licença</button>
@@ -195,10 +198,11 @@
       <div class="act" style="margin-top:0">
         <button class="btn ghost" id="btnCSV">⬇️ Exportar planilha (CSV)</button>
         <button class="btn ghost" id="btnBackup">💾 Backup completo (.json)</button>
+        <button class="btn ghost" id="btnBackupDb">🗄️ Backup do banco (.db)</button>
         <button class="btn ghost" id="btnImport">📂 Restaurar backup</button>
         <input type="file" id="fileImport" accept=".json,application/json" hidden>
       </div>
-      <p class="note">Os dados ficam no seu celular. Faça o backup uma vez por semana e guarde no WhatsApp/Drive.</p>
+      <p class="note">Os dados ficam no seu celular. O banco fica em <b>Download/Buddy/revendapro/dados/revendapro.db</b>; o botão “Backup do banco” cria uma cópia na subpasta <b>backups</b>. Faça uma cópia manual de vez em quando e guarde no WhatsApp/Drive.</p>
     </div>
 
     <h2>Demonstração</h2>
@@ -306,6 +310,22 @@
   </div>
 </div></div>
 
+<div class="modal" id="mLoja"><div class="sheet">
+  <h3>Cadastre sua loja</h3>
+  <p class="note" style="margin-top:0">Preencha para começar o <b>teste grátis de 30 dias</b>. A data de início fica gravada no servidor local e não pode ser reiniciada apagando dados do navegador.</p>
+  <label>Nome da loja *</label>
+  <input id="oLoja" placeholder="Ex.: Cell Prime" maxlength="80">
+  <label>Seu nome</label>
+  <input id="oResp" placeholder="Ex.: Henrique" maxlength="80">
+  <label>WhatsApp (opcional)</label>
+  <input id="oZap" inputmode="tel" placeholder="11999998888" maxlength="15">
+  <div class="err" id="oErr"></div>
+  <div class="act">
+    <button class="btn" type="button" id="oSalvar">Começar teste de 30 dias</button>
+  </div>
+  <p class="note" style="margin-top:12px">Depois do teste, o painel entra em modo leitura (só consulta) até a assinatura ser ativada. Seus dados não são apagados.</p>
+</div></div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -329,6 +349,13 @@ var KEY = 'revendapro.v1';
 var S = load();
 var filtro = 'estoque';
 var dlgAberto = null;
+var demoInicial = false;
+var MODO_SERVIDOR = __MODO_SERVIDOR__; // true no build servido por servidor.js
+var SERVIDOR = false;      // o servidor local respondeu
+var SRV = null;            // ultimo /api/estado
+var SRV_ERRO = false;      // falha ao falar com o servidor
+var chavePendente = null;
+var envioTimer = null;
 
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
@@ -337,10 +364,162 @@ function load(){
   try { var raw = localStorage.getItem(KEY); if (raw) return RP.sanearEstado(JSON.parse(raw)); } catch(e){}
   return RP.estadoInicial();
 }
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('Não consegui salvar neste navegador'); } }
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('Não consegui salvar neste navegador'); }
+  if (SERVIDOR){
+    clearTimeout(envioTimer);
+    envioTimer = setTimeout(function(){ enviarDadosAgora(); }, 300);
+  }
+}
+
+/* ---------- servidor local (fonte da verdade) ---------- */
+function api(rota, opts){
+  opts = opts || {};
+  opts.cache = 'no-store';
+  if (opts.body && !opts.headers) opts.headers = {'Content-Type':'application/json'};
+  if (typeof fetch !== 'function') return Promise.reject(new Error('sem fetch'));
+  return fetch(rota, opts).then(function(r){
+    return r.json().catch(function(){ return {}; }).then(function(j){
+      if (!r.ok){ var e = new Error(j.erro || ('HTTP ' + r.status)); e.dados = j; throw e; }
+      return j;
+    });
+  });
+}
+
+function enviarDadosAgora(){
+  if (!SERVIDOR || !SRV || !SRV.lojista) return Promise.resolve();
+  return api('/api/dados', { method:'PUT', body: JSON.stringify({ estado: S }) })
+    .then(function(){ SRV_ERRO = false; renderSrv(); })
+    .catch(function(e){
+      SRV_ERRO = true; renderSrv();
+      if (e.dados && e.dados.modoLeitura){
+        toast('Modo leitura: alteração não permitida');
+        recarregarServidor();
+      } else {
+        toast('Não consegui salvar no servidor local');
+      }
+    });
+}
+
+function aplicarEstadoServidor(st){
+  SRV = st || null;
+  SRV_ERRO = false;
+  if (SRV && SRV.lojista && SRV.lojista.nome_loja) S.settings.loja = SRV.lojista.nome_loja;
+  renderTudo();
+  renderSrv();
+}
+
+function carregarServidor(){
+  return Promise.all([api('/api/estado'), api('/api/dados')]).then(function(a){
+    var st = a[0], dados = a[1];
+    if (dados && dados.estado){
+      S = RP.sanearEstado(dados.estado);
+    } else {
+      // servidor sem dados = instalacao nova; o localStorage antigo nao vale aqui
+      S = RP.estadoInicial();
+    }
+    demoInicial = false;
+    aplicarEstadoServidor(st);
+    if (!SRV.lojista) abrirOnboarding();
+    if (chavePendente){ var k = chavePendente; chavePendente = null; aplicarChave(k, true); }
+  });
+}
+
+function recarregarServidor(){
+  if (!SERVIDOR) return Promise.resolve();
+  return api('/api/estado').then(function(st){
+    SRV = st;
+    return api('/api/dados').then(function(d){
+      if (d && d.estado) S = RP.sanearEstado(d.estado);
+      aplicarEstadoServidor(st);
+    });
+  }).catch(function(){ SRV_ERRO = true; renderSrv(); });
+}
+
+function iniciarServidor(){
+  if (!MODO_SERVIDOR || typeof fetch !== 'function' || !/^https?:$/.test(String(location.protocol))){
+    renderSrv();
+    if (chavePendente){ var k = chavePendente; chavePendente = null; aplicarChave(k, true); }
+    return;
+  }
+  var encerrado = false;
+  function semServidor(){
+    if (encerrado) return;
+    encerrado = true;
+    clearTimeout(to);
+    SERVIDOR = false;
+    renderSrv();
+    if (chavePendente){ var k = chavePendente; chavePendente = null; aplicarChave(k, true); }
+  }
+  var to = setTimeout(semServidor, 3500);
+  fetch('/api/saude', { cache:'no-store' }).then(function(r){
+    if (!r.ok) throw new Error('sem servidor');
+    return r.json();
+  }).then(function(j){
+    if (encerrado) return;
+    if (!j || !j.ok) throw new Error('sem servidor');
+    encerrado = true;
+    clearTimeout(to);
+    SERVIDOR = true;
+    return carregarServidor();
+  }).catch(semServidor);
+}
+
+function renderSrv(){
+  var st = $('srvStatus'), db = $('srvDb');
+  if (!st) return;
+  if (!SERVIDOR){
+    st.textContent = 'off-line (sem servidor)';
+    st.className = 'neg';
+    if (db) db.textContent = 'abra pelo atalho do RevendaPRO';
+    return;
+  }
+  if (SRV_ERRO){
+    st.textContent = 'sem conexão';
+    st.className = 'neg';
+  } else if (SRV && SRV.servidor){
+    st.textContent = SRV.servidor.relogio === 'atrasado' ? 'conectado · relógio atrasado' : 'conectado · hora verificada';
+    st.className = SRV.servidor.relogio === 'atrasado' ? 'warn' : 'pos';
+    if (db) db.textContent = SRV.servidor.db || '—';
+  }
+}
+
+function abrirOnboarding(){
+  if ($('mLoja').classList.contains('on')) return;
+  $('oLoja').value = (S.settings.loja && S.settings.loja !== 'Minha Loja') ? S.settings.loja : '';
+  $('oResp').value = '';
+  $('oZap').value = '';
+  $('oErr').style.display = 'none';
+  $('mLoja').classList.add('on');
+  setTimeout(function(){ try{ $('oLoja').focus(); }catch(e){} }, 200);
+}
+
+function registrarLojista(){
+  var loja = $('oLoja').value.trim();
+  var resp = $('oResp').value.trim();
+  var zap = $('oZap').value.replace(/\D/g,'');
+  if (loja.length < 2){ $('oErr').textContent = 'Informe o nome da loja.'; $('oErr').style.display='block'; return; }
+  $('oSalvar').disabled = true;
+  api('/api/registrar', { method:'POST', body: JSON.stringify({ loja:loja, responsavel:resp, whatsapp:zap }) })
+    .then(function(st){
+      S = RP.estadoInicial();
+      S.settings.loja = loja;
+      demoInicial = false;
+      aplicarEstadoServidor(st);
+      fechar('mLoja');
+      toast('Teste de 30 dias iniciado. Termina em ' + dataBR(st.licenca.exp));
+      return enviarDadosAgora();
+    })
+    .catch(function(e){
+      if (e.dados && e.dados.estado) aplicarEstadoServidor(e.dados.estado);
+      $('oErr').textContent = e.message || 'Não consegui cadastrar.';
+      $('oErr').style.display = 'block';
+    })
+    .then(function(){ $('oSalvar').disabled = false; });
+}
 
 /* ---------- licenca / assinatura ---------- */
-var TESTE_DIAS = 7;
+var TESTE_DIAS = 30;
 
 function somaDias(iso, n){
   var d = RP.parseISO(iso); if (!d) return iso;
@@ -353,6 +532,7 @@ function dataBR(iso){
 }
 function licGarantir(){
   if (!S.lic) S.lic = {};
+  if (SERVIDOR) return; // no servidor local quem manda e a data dele
   var hoje = RP.todayISO();
   if (!S.lic.trialIni) S.lic.trialIni = hoje;
   if (!S.lic.maiorData) S.lic.maiorData = hoje;
@@ -360,29 +540,56 @@ function licGarantir(){
 }
 
 function licInfo(){
+  if (SERVIDOR){
+    if (!SRV || !SRV.licenca){
+      return { estado:'conectando', dias:0, exp:null, planoNome:'—', motivo:'conectando' };
+    }
+    var s = SRV.licenca;
+    return {
+      estado: s.estado,
+      dias: Math.max(0, +s.dias || 0),
+      exp: s.exp || null,
+      planoNome: s.planoNome || (s.estado === 'teste' ? 'Teste' : '—'),
+      plano: s.plano || null,
+      cod: s.cod || null,
+      motivo: s.motivo || null,
+      aviso: s.aviso || null
+    };
+  }
   licGarantir();
   var hoje = RP.todayISO();
-  var out = { estado: 'teste', dias: 0, exp: null, planoNome: 'Teste', cod: null };
+  var out = { estado: 'teste', dias: 0, exp: null, planoNome: 'Teste', cod: null, motivo: 'teste' };
   if (RP.diasEntre(S.lic.maiorData, hoje) < -3){
-    out.estado = 'bloqueado'; out.planoNome = '—'; return out;
+    out.estado = 'bloqueado'; out.planoNome = '—'; out.motivo = 'relogio'; return out;
   }
   if (S.lic.chave){
     var v = LIC.validarChave(S.lic.chave, hoje);
     out.exp = (v.ok && v.exp) ? v.exp : S.lic.exp;
     out.planoNome = (v.ok && v.planoNome) ? v.planoNome : '—';
     out.cod = v.ok ? v.cod : null;
-    if (v.ok && v.ativo){ out.estado = 'ativo'; out.dias = v.dias; }
-    else out.estado = 'vencido';
+    if (v.ok && v.ativo){ out.estado = 'ativo'; out.dias = v.dias; out.motivo = 'licenca_ativa'; }
+    else { out.estado = 'vencido'; out.motivo = 'licenca_vencida'; }
     return out;
   }
   var usados = RP.diasEntre(S.lic.trialIni, hoje);
   out.dias = Math.max(0, TESTE_DIAS - usados);
   out.exp = somaDias(S.lic.trialIni, TESTE_DIAS);
   out.estado = usados >= TESTE_DIAS ? 'vencido' : 'teste';
+  out.motivo = usados >= TESTE_DIAS ? 'teste_encerrado' : 'teste';
+  if (out.estado === 'teste' && usados + 1 >= 20 && out.dias > 0){
+    out.aviso = 'Seu período de teste termina em ' + out.dias + ' dias. Renove para não perder o acesso ao cadastro.';
+  }
   return out;
 }
 
-function podeEditar(){ var i = licInfo(); return i.estado === 'ativo' || i.estado === 'teste'; }
+function podeEditar(){
+  if (SERVIDOR){
+    if (!SRV || !SRV.lojista) return false;
+    if (SRV_ERRO) return false;
+    return !SRV.licenca.modoLeitura;
+  }
+  var i = licInfo(); return i.estado === 'ativo' || i.estado === 'teste';
+}
 
 function abrirRenovar(){
   var link = CFG.linkAssinatura || '';
@@ -393,6 +600,17 @@ function abrirRenovar(){
 }
 
 function aplicarChave(chave, silencioso){
+  if (SERVIDOR){
+    api('/api/ativar', { method:'POST', body: JSON.stringify({ chave: chave }) })
+      .then(function(st){
+        aplicarEstadoServidor(st);
+        if (!silencioso){ fechar('mLic'); toast('Licença ativada até ' + dataBR(st.licenca.exp)); }
+      })
+      .catch(function(e){
+        if (!silencioso) mostrarLicErro(e.message || 'Código inválido. Confira se copiou completo.');
+      });
+    return true;
+  }
   var hoje = RP.todayISO();
   var v = LIC.validarChave(chave, hoje);
   if (!v.ok){ if (!silencioso) mostrarLicErro('Código inválido. Confira se copiou completo.'); return false; }
@@ -415,6 +633,24 @@ function abrirAtivar(){
   setTimeout(function(){ try{ $('licTexto').focus(); }catch(e){} }, 200);
 }
 function barreira(){
+  if (SERVIDOR){
+    if (!SRV || !SRV.lojista){ abrirOnboarding(); return false; }
+    if (SRV_ERRO){
+      toast('Sem conexão com o servidor local. Abra pelo atalho do RevendaPRO.');
+      return false;
+    }
+    if (SRV.licenca.motivo === 'banco_alterado' || SRV.licenca.estado === 'bloqueado'){
+      toast('Banco de dados ou data do aparelho alterados. Fale com o suporte.');
+      return false;
+    }
+    if (SRV.licenca.estado === 'vencido'){
+      toast(SRV.licenca.motivo === 'teste_encerrado'
+        ? 'Período de teste encerrado: painel em modo leitura'
+        : 'Assinatura vencida: painel em modo leitura');
+      abrirAtivar();
+      return false;
+    }
+  }
   var i = licInfo();
   if (i.estado === 'bloqueado'){
     toast('Data do aparelho parece alterada. Ajuste a data para voltar a editar.');
@@ -427,35 +663,49 @@ function barreira(){
 
 function renderLic(){
   var i = licInfo();
-  var rotulo = { ativo: 'Ativa', teste: 'Teste grátis', vencido: 'Vencida', bloqueado: 'Bloqueada' }[i.estado];
+  var rotulo = { ativo:'Ativa', teste:'Teste grátis', vencido:'Vencida', bloqueado:'Bloqueada', sem_lojista:'Não cadastrada', conectando:'Conectando…' }[i.estado] || i.estado;
   if ($('licStatus')){
-    $('licStatus').textContent = rotulo + (i.planoNome && i.planoNome !== '—' ? ' · ' + i.planoNome : '');
+    $('licStatus').textContent = rotulo + (i.planoNome && i.planoNome !== '—' && i.estado !== 'teste' ? ' · ' + i.planoNome : '');
     $('licStatus').className = i.estado === 'ativo' ? 'pos' : (i.estado === 'teste' ? 'warn' : 'neg');
     $('licExp').textContent = i.exp ? dataBR(i.exp) : '—';
-    $('licDias').textContent = i.estado === 'bloqueado' ? '—' : i.dias + (i.dias === 1 ? ' dia' : ' dias');
+    $('licDias').textContent = (i.estado === 'bloqueado' || i.estado === 'sem_lojista' || i.estado === 'conectando')
+      ? '—' : i.dias + (i.dias === 1 ? ' dia' : ' dias');
   }
   var f = $('faixaLic');
   if (!f) return;
   var dica = '';
   if (i.estado === 'teste'){
-    dica = '<div><b>Teste grátis:</b> ' + i.dias + ' dia(s) restante(s)</div>' +
-      '<span><button data-lic="renovar">Assinar</button></span>';
-    f.className = 'faixa info';
+    if (!i.aviso){ f.hidden = true; f.innerHTML = ''; return; }
+    dica = '<div>' + esc(i.aviso) + '</div>' +
+      '<span><button data-lic="renovar">Renovar</button></span>';
+    f.className = 'faixa warn';
   } else if (i.estado === 'ativo' && i.dias <= 5){
     dica = '<div><b>Renova em ' + i.dias + ' dia(s)</b> (' + dataBR(i.exp) + ')</div>' +
       '<span><button data-lic="renovar">Renovar</button></span>';
     f.className = 'faixa info';
   } else if (i.estado === 'vencido'){
-    dica = '<div><b>Assinatura vencida</b><br>Painel em modo leitura. Seus dados estão salvos.</div>' +
+    dica = '<div><b>' + (i.motivo === 'teste_encerrado' ? 'Período de teste encerrado' : 'Assinatura vencida') +
+      '</b><br>Painel em modo leitura. Seus dados estão salvos.</div>' +
       '<span><button data-lic="renovar">Renovar</button> <button class="sec" data-lic="ativar">Já paguei</button></span>';
     f.className = 'faixa prob';
   } else if (i.estado === 'bloqueado'){
-    dica = '<div><b>Data do aparelho alterada</b><br>Ajuste a data e abra o painel de novo.</div>' +
+    dica = '<div><b>Verificação local falhou</b><br>Banco de dados ou data do aparelho alterados. Fale com o suporte.</div>' +
       '<span><button data-lic="ativar">Ativar</button></span>';
     f.className = 'faixa prob';
+  } else {
+    f.hidden = true; f.innerHTML = ''; return;
   }
-  if (!dica){ f.hidden = true; f.innerHTML = ''; return; }
   f.hidden = false; f.innerHTML = dica;
+}
+
+function renderTudo(){
+  renderLic();
+  renderPainel();
+  renderEstoque();
+  renderFiado();
+  if ($('cfgLoja')) $('cfgLoja').value = S.settings.loja;
+  if ($('cfgGarantia')) $('cfgGarantia').value = S.settings.garantia;
+  renderSrv();
 }
 document.addEventListener('click', function(ev){
   var b = ev.target.closest ? ev.target.closest('[data-lic]') : null;
@@ -468,10 +718,10 @@ document.addEventListener('click', function(ev){
 function fechar(id){ var m=$(id); if(m) m.classList.remove('on'); }
 document.addEventListener('click', function(ev){
   var m = ev.target.classList && ev.target.classList.contains('modal') ? ev.target : null;
-  if (m) m.classList.remove('on');
+  if (m && m.id !== 'mLoja') m.classList.remove('on');
 });
 document.addEventListener('keydown', function(ev){
-  if (ev.key === 'Escape') document.querySelectorAll('.modal.on').forEach(function(m){ m.classList.remove('on'); });
+  if (ev.key === 'Escape') document.querySelectorAll('.modal.on').forEach(function(m){ if (m.id !== 'mLoja') m.classList.remove('on'); });
 });
 function toast(msg){
   var t = $('toast'); t.textContent = msg; t.classList.add('on');
@@ -605,12 +855,14 @@ document.addEventListener('click', function(ev){
   if (act==='anuncio') abrirAnuncio(dev);
   if (act==='edit') abrirDev(dev);
   if (act==='del'){
+    if (!podeEditar()) return barreira();
     if (confirm('Excluir "'+dev.modelo+'"?')){
       S.devices = S.devices.filter(function(d){ return d.id!==id; });
       save(); renderEstoque(); renderPainel(); toast('Excluído');
     }
   }
   if (act==='desfazer'){
+    if (!podeEditar()) return barreira();
     if (confirm('Desfazer a venda de "'+dev.modelo+'"?')){
       dev.status='estoque'; dev.venda=null;
       save(); renderEstoque(); renderPainel(); toast('Venda desfeita');
@@ -645,6 +897,7 @@ function calcMargemDev(){
 $('dCusto').addEventListener('input', calcMargemDev);
 $('dPreco').addEventListener('input', calcMargemDev);
 $('dSalvar').addEventListener('click', function(){
+  if (!podeEditar()) return barreira();
   var dev = RP.novoAparelho({
     id: editando?editando.id:undefined,
     modelo: $('dModelo').value, custo: $('dCusto').value, preco: $('dPreco').value,
@@ -692,6 +945,7 @@ $('vDev').addEventListener('change', function(){
 });
 $('vPreco').addEventListener('input', calcMargemVenda);
 $('vSalvar').addEventListener('click', function(){
+  if (!podeEditar()) return barreira();
   var d = S.devices.find(function(x){ return x.id===$('vDev').value; });
   var p = parseFloat($('vPreco').value)||0;
   if (!d || p<=0){ $('vErr').textContent='Informe o aparelho e o preço vendido.'; $('vErr').style.display='block'; return; }
@@ -816,6 +1070,7 @@ $('btnBackup').addEventListener('click', function(){
 });
 $('btnImport').addEventListener('click', function(){ $('fileImport').click(); });
 $('fileImport').addEventListener('change', function(ev){
+  if (!podeEditar()) return barreira();
   var f = ev.target.files[0]; if (!f) return;
   var rd = new FileReader();
   rd.onload = function(){
@@ -828,6 +1083,7 @@ $('fileImport').addEventListener('change', function(ev){
   rd.readAsText(f); ev.target.value='';
 });
 $('btnZerar').addEventListener('click', function(){
+  if (!podeEditar()) return barreira();
   if (!confirm('Apagar todos os dados e começar do zero?')) return;
   var lic = S.lic; S = RP.estadoInicial(); S.lic = lic; save(); renderPainel(); renderEstoque(); renderFiado(); renderLic(); toast('Tudo zerado');
 });
@@ -920,6 +1176,13 @@ $('btnAtivar').addEventListener('click', abrirAtivar);
 $('btnRenovar').addEventListener('click', abrirRenovar);
 $('licCancelar').addEventListener('click', function(){ fechar('mLic'); });
 $('licSalvar').addEventListener('click', function(){ aplicarChave($('licTexto').value, false); });
+$('oSalvar').addEventListener('click', registrarLojista);
+$('btnBackupDb').addEventListener('click', function(){
+  if (!SERVIDOR){ toast('Ligue o servidor local para gerar o backup do banco'); return; }
+  api('/api/backup', { method:'POST' }).then(function(r){
+    toast('Backup criado: ' + r.caminho);
+  }).catch(function(e){ toast(e.message || 'Não consegui criar o backup'); });
+});
 $('btnResumo').addEventListener('click', function(){
   var hoje = RP.todayISO();
   var r = RP.resumo(S, hoje.slice(0,7), hoje);
@@ -956,14 +1219,18 @@ function copiarTexto(txt){
 
 /* ---------- start ---------- */
 licGarantir();
-if (!S.devices.length){ var licIni = S.lic; S = demo(); S.lic = licIni; save(); }
-renderLic();
-renderPainel();
+if (!MODO_SERVIDOR && !S.devices.length){ var licIni = S.lic; S = demo(); S.lic = licIni; demoInicial = true; save(); }
+renderTudo();
 if (CFG.versao && CFG.versao.indexOf('__') !== 0 && $('sobreVersao')) $('sobreVersao').textContent = CFG.versao;
 (function(){
   var m = /[#?&]k=([A-Za-z0-9\-]+)/.exec(String(location.hash || '') + String(location.search || ''));
-  if (m) { aplicarChave(decodeURIComponent(m[1]), true); }
+  if (m) chavePendente = decodeURIComponent(m[1]);
 })();
+var temHttp = /^https?:$/.test(String(location.protocol));
+if (chavePendente && !temHttp){
+  var kOff = chavePendente; chavePendente = null; aplicarChave(kOff, true);
+}
+iniciarServidor();
 })();
 </script>
 </body>

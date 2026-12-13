@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('assert');
 const crypto = require('crypto');
-// carrega o segredo de .env (mesma carga do build); sem .env usa um segredo de teste
+// carrega o segredo de .env (mesma carga do build) antes de require do lic.js
 try { const t = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '.env'), 'utf8'); const m = /LIC_SECRET=(.+)/.exec(t); if (m) process.env.LIC_SECRET = m[1].trim(); } catch (e) {}
 if (!process.env.LIC_SECRET) process.env.LIC_SECRET = 'segredo-dev-teste';
 const L = require('../lic.js');

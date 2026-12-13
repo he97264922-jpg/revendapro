@@ -10,3 +10,6 @@ venv/
 
 # Dependências locais
 node_modules/
+
+# build offline gerado (contém o segredo; não publicar)
+templates/revendapro.html

@@ -10,8 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 // carrega LIC_SECRET de .env (o segredo nao fica no arquivo)
-try { const t = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '.env'), 'utf8'); const m = /LIC_SECRET=(.+)/.exec(t); if (m && !process.env.LIC_SECRET) process.env.LIC_SECRET = m[1].trim(); } catch (e) {}
-if (!process.env.LIC_SECRET) process.env.LIC_SECRET = 'segredo-dev-teste';
+try { const t = require('fs').readFileSync(require('path').join(__dirname, '..', '.env'), 'utf8'); const m = /LIC_SECRET=(.+)/.exec(t); if (m && !process.env.LIC_SECRET) process.env.LIC_SECRET = m[1].trim(); } catch (e) {}
 const L = require('../lic.js');
 
 const ARQ = path.join(__dirname, '..', 'dados', 'clientes.json');

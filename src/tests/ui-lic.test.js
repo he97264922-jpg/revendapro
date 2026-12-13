@@ -3,11 +3,16 @@ const { JSDOM, VirtualConsole } = require('jsdom');
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
-// lê o HTML gerado primeiro para extrair o segredo embutido (mesma carga do build)
-const base = fs.readFileSync(path.join(__dirname, '..', '..', 'templates', 'revendapro.html'), 'utf8');
+// carrega LIC_SECRET de .env (mesma carga do build)
 try { const t = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '.env'), 'utf8'); const m = /LIC_SECRET=(.+)/.exec(t); if (m) process.env.LIC_SECRET = m[1].trim(); } catch (e) {}
-if (!process.env.LIC_SECRET) { const m = /var SEGREDO = '([^']+)'/.exec(base); if (m) process.env.LIC_SECRET = m[1]; }
+if (!process.env.LIC_SECRET) process.env.LIC_SECRET = 'segredo-dev-teste';
 const L = require('../lic.js');
+
+const htmlPath = path.join(__dirname, '..', '..', 'templates', 'revendapro.html');
+if (!fs.existsSync(htmlPath)) {
+  require('child_process').execFileSync(process.execPath, [path.join(__dirname, '..', 'build.js')], { stdio: 'ignore' });
+}
+const base = fs.readFileSync(htmlPath, 'utf8');
 
 function hoje() { return L.isoDe(new Date()); }
 function soma(dias) {
@@ -44,12 +49,11 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   // 1) instalacao nova: teste gratis de 7 dias
   const a = carregar(null);
   await esperar(400);
-  await t('instalacao nova mostra teste gratis de 7 dias', () => {
+  await t('instalacao nova mostra teste gratis de 30 dias', () => {
     assert.strictEqual(a.errors.length, 0, a.errors.join(' | '));
     assert.match(a.d.getElementById('licStatus').textContent, /Teste/);
-    assert.match(a.d.getElementById('licDias').textContent, /7 dias/);
-    assert.strictEqual(a.d.getElementById('faixaLic').hidden, false);
-    assert.match(a.d.getElementById('faixaLic').textContent, /Teste grátis/);
+    assert.match(a.d.getElementById('licDias').textContent, /30 dias/);
+    assert.strictEqual(a.d.getElementById('faixaLic').hidden, true);
   });
 
   // 2) chave errada mostra erro e nao fecha
@@ -117,7 +121,7 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   const c = carregar({ trialIni: soma(-10), maiorData: soma(10), chave: null });
   await esperar(400);
   await t('data do aparelho atrasada bloqueia a edicao', () => {
-    assert.match(c.d.getElementById('faixaLic').textContent, /Data do aparelho/);
+    assert.match(c.d.getElementById('faixaLic').textContent, /data do aparelho/i);
     assert.match(c.d.getElementById('licStatus').textContent, /Bloqueada/);
     click(c.w, c.d.getElementById('btnNovo'));
     assert.ok(!c.d.getElementById('mDev').classList.contains('on'));
@@ -135,10 +139,10 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   });
 
   // 8) expiracao do teste gratis chega ao fim
-  const f = carregar({ trialIni: soma(-7), maiorData: hoje() });
+  const f = carregar({ trialIni: soma(-30), maiorData: hoje() });
   await esperar(400);
-  await t('teste de 7 dias acaba e vira modo leitura', () => {
-    assert.match(f.d.getElementById('faixaLic').textContent, /Assinatura vencida/);
+  await t('teste de 30 dias acaba e vira modo leitura', () => {
+    assert.match(f.d.getElementById('faixaLic').textContent, /Período de teste encerrado/);
   });
 
   console.log('\n' + ok + ' verificacoes de licenca na interface passaram');

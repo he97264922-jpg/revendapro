@@ -4,7 +4,14 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 
-const html = fs.readFileSync(path.join(__dirname, '..', '..', 'templates', 'revendapro.html'), 'utf8');
+const htmlPath = path.join(__dirname, '..', '..', 'templates', 'revendapro.html');
+if (!fs.existsSync(htmlPath)) {
+  require('child_process').execFileSync(process.execPath, [path.join(__dirname, '..', 'build.js')], {
+    env: Object.assign({}, process.env, { LIC_SECRET: process.env.LIC_SECRET || 'segredo-dev-teste' }),
+    stdio: 'ignore'
+  });
+}
+const html = fs.readFileSync(htmlPath, 'utf8');
 const errors = [];
 const dom = new JSDOM(html, {
   runScripts: 'dangerously',
